@@ -1,0 +1,98 @@
+# Exploratory Data Analysis (EDA) on Titanic Dataset
+# Run: python titanic_eda.py
+import os
+import pandas as pd
+import matplotlib.pyplot as plt
+
+DATA_URL = "https://raw.githubusercontent.com/mwaskom/seaborn-data/master/titanic.csv"
+DATA_FILE = "titanic.csv"
+OUT_DIR = "outputs"
+os.makedirs(OUT_DIR, exist_ok=True)
+
+# Load dataset. Download the CSV automatically if it is not present.
+if not os.path.exists(DATA_FILE):
+    print("Downloading Titanic dataset...")
+    df = pd.read_csv(DATA_URL)
+    df.to_csv(DATA_FILE, index=False)
+else:
+    df = pd.read_csv(DATA_FILE)
+
+print("\n--- FIRST 5 ROWS ---")
+print(df.head())
+print("\n--- DATASET INFORMATION ---")
+df.info()
+print("\n--- STATISTICAL SUMMARY ---")
+print(df.describe(include="all"))
+print("\n--- MISSING VALUES BEFORE CLEANING ---")
+print(df.isnull().sum())
+print("\nDuplicate rows:", df.duplicated().sum())
+
+# Clean missing values
+if "age" in df.columns:
+    df["age"] = df["age"].fillna(df["age"].median())
+if "embarked" in df.columns:
+    df["embarked"] = df["embarked"].fillna(df["embarked"].mode()[0])
+if "deck" in df.columns:
+    df = df.drop(columns=["deck"])  # many missing values; omit from analysis
+df = df.drop_duplicates()
+
+print("\n--- MISSING VALUES AFTER CLEANING ---")
+print(df.isnull().sum())
+print("\nRows after cleaning:", len(df))
+
+# Grouping and aggregation
+print("\n--- SURVIVAL RATE BY SEX ---")
+print(df.groupby("sex", observed=False)["survived"].agg(["count", "mean"]))
+print("\n--- SURVIVAL RATE BY PASSENGER CLASS ---")
+print(df.groupby("pclass", observed=False)["survived"].agg(["count", "mean"]))
+print("\n--- MEAN AGE BY CLASS ---")
+print(df.groupby("pclass", observed=False)["age"].mean())
+print("\n--- SURVIVAL COUNTS ---")
+print(df["survived"].value_counts())
+
+# Save cleaned data and summary tables
+df.to_csv(os.path.join(OUT_DIR, "titanic_cleaned.csv"), index=False)
+df.groupby("sex", observed=False)["survived"].agg(["count", "mean"]).to_csv(os.path.join(OUT_DIR, "survival_by_sex.csv"))
+df.groupby("pclass", observed=False)["survived"].agg(["count", "mean"]).to_csv(os.path.join(OUT_DIR, "survival_by_class.csv"))
+
+# Visualizations
+plt.figure(figsize=(7,5))
+df["survived"].value_counts().sort_index().plot(kind="bar")
+plt.xticks([0,1], ["Not Survived", "Survived"], rotation=0)
+plt.title("Titanic Passenger Survival Count")
+plt.ylabel("Number of Passengers")
+plt.tight_layout()
+plt.savefig(os.path.join(OUT_DIR, "survival_count.png"), dpi=150)
+plt.close()
+
+plt.figure(figsize=(7,5))
+df.groupby("sex", observed=False)["survived"].mean().plot(kind="bar")
+plt.title("Survival Rate by Gender")
+plt.ylabel("Survival Rate")
+plt.ylim(0,1)
+plt.xticks(rotation=0)
+plt.tight_layout()
+plt.savefig(os.path.join(OUT_DIR, "survival_by_gender.png"), dpi=150)
+plt.close()
+
+plt.figure(figsize=(7,5))
+df.groupby("pclass", observed=False)["survived"].mean().plot(kind="bar")
+plt.title("Survival Rate by Passenger Class")
+plt.ylabel("Survival Rate")
+plt.xlabel("Passenger Class (1 = First, 3 = Third)")
+plt.ylim(0,1)
+plt.xticks(rotation=0)
+plt.tight_layout()
+plt.savefig(os.path.join(OUT_DIR, "survival_by_class.png"), dpi=150)
+plt.close()
+
+plt.figure(figsize=(7,5))
+df["age"].plot(kind="hist", bins=20, edgecolor="black")
+plt.title("Passenger Age Distribution")
+plt.xlabel("Age")
+plt.ylabel("Frequency")
+plt.tight_layout()
+plt.savefig(os.path.join(OUT_DIR, "age_distribution.png"), dpi=150)
+plt.close()
+
+print("\nEDA completed! Charts and cleaned data are saved in the outputs folder.")
